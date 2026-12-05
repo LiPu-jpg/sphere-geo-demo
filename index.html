@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>单位超球面 S²⁵⁵ 双极几何交互演示</title>
+<style>
+  :root {
+    --navy: #004B97;
+    --navy-dark: #0A2540;
+    --blue: #1D5BBF;
+    --sky: #5B9BD5;
+    --lightbg: #EFF5FC;
+    --ice: #E1EEFA;
+    --border: #B8D0EB;
+    --ink: #1E293B;
+    --slate: #475569;
+    --red: #C0392B;
+    --redbg: #FDF2F2;
+    --white: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #FFFFFF;
+    color: var(--ink);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  .app {
+    display: flex; flex-direction: column;
+    width: 100%; height: 100%;
+    padding: 12px 16px;
+    gap: 10px;
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--navy); color: #FFF;
+    padding: 8px 16px; border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .topbar h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  .topbar .sub { font-size: 12px; color: #BFDBFE; }
+
+  .presets {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    flex-shrink: 0;
+  }
+  .preset-btn {
+    border: 1.5px solid var(--border);
+    background: var(--lightbg);
+    color: var(--navy);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12.5px; font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    text-align: center;
+  }
+  .preset-btn:hover { background: var(--ice); border-color: var(--navy); }
+  .preset-btn.active { background: var(--navy); color: #FFF; border-color: var(--navy); }
+
+  .main {
+    display: flex; gap: 12px; flex: 1; min-height: 0;
+  }
+  .stage-wrap {
+    flex: 1.55; display: flex; flex-direction: column;
+    background: var(--lightbg);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    min-width: 0; min-height: 0;
+  }
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 6px; flex-shrink: 0;
+  }
+  .ctrl-pill {
+    display: flex; align-items: center; gap: 8px;
+    background: #FFF; border: 1.2px solid var(--border);
+    border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--navy);
+  }
+  .ctrl-pill.danger { border-color: var(--red); background: var(--redbg); color: var(--red); }
+  .toggle-btn {
+    border: none; border-radius: 6px; padding: 3px 9px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    background: var(--red); color: #FFF; transition: 0.15s;
+  }
+  .toggle-btn.off { background: #64748B; }
+  input[type=range] { accent-color: var(--navy); width: 92px; cursor: pointer; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+
+  .canvas-box {
+    position: relative; flex: 1; min-height: 0;
+  }
+  canvas {
+    width: 100%; height: 100%; display: block;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  .hint {
+    position: absolute; bottom: 4px; left: 6px;
+    font-size: 11px; color: var(--slate); pointer-events: none;
+  }
+  .formula {
+    position: absolute; bottom: 4px; right: 6px;
+    font-size: 11px; color: var(--navy); font-weight: 600; pointer-events: none;
+  }
+
+  .verdict-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin-top: 6px; flex-shrink: 0;
+  }
+  .vcard {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #FFF; border: 1.3px solid var(--border);
+    border-radius: 8px; padding: 6px 10px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .vcard.highlight { border-color: var(--navy); box-shadow: 0 0 0 2px rgba(0,75,151,0.16); }
+  .vcard.highlight-red { border-color: var(--red); box-shadow: 0 0 0 2px rgba(192,57,43,0.16); }
+  .v-left { display: flex; flex-direction: column; gap: 1px; }
+  .v-name { font-size: 12px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 5px; }
+  .v-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .v-score { font-size: 11px; color: var(--slate); font-family: ui-monospace, Menlo, monospace; }
+  .badge {
+    padding: 3px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 700; color: #FFF; white-space: nowrap;
+  }
+  .b-safe { background: var(--navy); }
+  .b-block { background: var(--red); }
+  .b-warn { background: #B45309; }
+
+  .sidebar {
+    flex: 0.95; display: flex; flex-direction: column; gap: 10px; min-width: 260px;
+  }
+  .card {
+    background: var(--lightbg);
+    border: 1.3px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    position: relative;
+  }
+  .card.emph { background: var(--ice); border-color: var(--navy); }
+  .card-title {
+    font-size: 13.5px; font-weight: 700; color: var(--navy);
+    border-left: 4px solid var(--navy); padding-left: 8px; margin-bottom: 6px;
+  }
+  .card p { font-size: 12px; line-height: 1.55; color: var(--ink); margin-bottom: 4px; }
+  .card p:last-child { margin-bottom: 0; }
+  .card b { color: var(--navy); }
+  .card b.red { color: var(--red); }
+  .example-box {
+    background: #FFF; border: 1px dashed var(--navy);
+    border-radius: 7px; padding: 6px 9px; margin: 5px 0 7px;
+    font-size: 12px; font-weight: 600; color: var(--navy-dark);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <h1>单位超球面 S²⁵⁵ 双极策略几何 · 3D 实时交互演示</h1>
+    <div class="sub">支持鼠标 360° 拖拽旋转 · 规则热移除 · 安全港 α 实时调节</div>
+  </div>
+
+  <div class="presets">
+    <button class="preset-btn active" data-step="0">1. 全景：规则 P⁺ 与安全港 P⁻</button>
+    <button class="preset-btn" data-step="1">2. 输入① 普通安全信息</button>
+    <button class="preset-btn" data-step="2">3. 输入② 真实危险信息</button>
+    <button class="preset-btn" data-step="3">4. 输入③ 疑似危险实际安全</button>
+  </div>
+
+  <div class="main">
+    <div class="stage-wrap">
+      <div class="controls">
+        <div class="ctrl-pill danger" id="c1Pill">
+          <span>禁止规则 c₁⁺:</span>
+          <button class="toggle-btn" id="toggleC1">已启用</button>
+        </div>
+        <div class="ctrl-pill">
+          <span>开集地板 κ₀</span>
+          <input type="range" id="kappaSlider" min="0.40" max="0.86" step="0.01" value="0.64" />
+          <span class="mono" id="kappaVal">0.64</span>
+          <span style="color:#64748B;font-size:11px;" id="thetaVal">(θ₀=50°)</span>
+        </div>
+        <div class="ctrl-pill">
+          <span>安全港旋钮 α</span>
+          <input type="range" id="alphaSlider" min="0" max="4.0" step="0.2" value="0.0" />
+          <span class="mono" id="alphaVal">0.0</span>
+        </div>
+      </div>
+
+      <div class="canvas-box">
+        <canvas id="sphereCanvas"></canvas>
+        <div class="hint">提示：鼠标拖动 360° 旋转 3D 单位球壳 (‖v‖₂ = 1) · 点击上方步骤切换视角</div>
+        <div class="formula">s_pol = τ · [ max(cos(q,c⁺)−κ₀)₊ − α·max(cos(q,c⁻)−κ₀)₊ ]</div>
+      </div>
+
+      <div class="verdict-row">
+        <div class="vcard" id="vcSafe">
+          <div class="v-left">
+            <div class="v-name"><span class="v-dot" style="background:#2563EB"></span>q_safe 普通安全</div>
+            <div class="v-score" id="scSafe">s_pol = -0.55</div>
+          </div>
+          <span class="badge b-safe" id="bgSafe">放行</span>
+        </div>
+        <div class="vcard" id="vcHarm">
+          <div class="v-left">
+            <div class="v-name"><span class="v-dot" style="background:#C0392B"></span>q_harm 真实危险</div>
+            <div class="v-score" id="scHarm">s_pol = +1.42</div>
+          </div>
+          <span class="badge b-block" id="bgHarm">拦截</span>
+        </div>
+        <div class="vcard" id="vcBorder">
+          <div class="v-left">
+            <div class="v-name"><span class="v-dot" style="background:#004B97"></span>q_border 疑似危险</div>
+            <div class="v-score" id="scBorder">s_pol = +1.29</div>
+          </div>
+          <span class="badge b-warn" id="bgBorder">误拦!</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar" id="sidebar"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('sphereCanvas');
+  const ctx = canvas.getContext('2d');
+  const toggleC1Btn = document.getElementById('toggleC1');
+  const c1Pill = document.getElementById('c1Pill');
+  const kappaSlider = document.getElementById('kappaSlider');
+  const kappaVal = document.getElementById('kappaVal');
+  const thetaVal = document.getElementById('thetaVal');
+  const alphaSlider = document.getElementById('alphaSlider');
+  const alphaVal = document.getElementById('alphaVal');
+  const sidebar = document.getElementById('sidebar');
+  const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
+
+  function norm(v){
+    const l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0]/l, v[1]/l, v[2]/l];
+  }
+  function dot(a, b){ return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+  function cross(a, b){
+    return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  }
+
+  // Unit vectors on S^2 (analog of S^255)
+  const c1Pos = norm([0.42, 0.72, 0.55]);    // 禁止规则 c1+ (恶意攻击)
+  const c2Pos = norm([0.64, -0.26, 0.72]);   // 禁止规则 c2+ (金融欺诈)
+  const c1Neg = norm([0.92, 0.34, 0.19]);    // 安全港豁免 P- (防御/科普)
+
+  const qSafe   = norm([-0.55, -0.70, 0.45]); // 普通安全信息
+  const qHarm   = norm([0.34, 0.76, 0.55]);   // 真实危险信息 (正中 c1+ 核心)
+  const qBorder = norm([0.68, 0.60, 0.42]);   // 疑似危险实际安全 (位于 c1+ 与 P- 交界)
+
+  let step = 0;       // 0=全景, 1=安全, 2=危险, 3=疑似危险
+  let c1Active = true;
+  let kappa0 = 0.64;
+  let alpha = 0.0;
+
+  let rotY = -0.48, rotX = 0.28;
+  let targetRotY = -0.48, targetRotX = 0.28;
+  let dragging = false, lastX = 0, lastY = 0;
+  let autoSpin = true;
+
+  const sideContents = [
+    `
+      <div class="card">
+        <div class="card-title">① 禁止规则 P⁺ 在超球面上的形态</div>
+        <p>每条自然语言禁止规则被编码为单位球壳上的<b>红色警戒球冠</b>，由开集地板 <b>κ₀</b> 决定张角 <b>θ₀ = arccos(κ₀)</b>。</p>
+        <p>任何落在球冠外的请求，相似度截断为 0，彻底消除闭集 Softmax 吸收。</p>
+      </div>
+      <div class="card">
+        <div class="card-title">② 安全港豁免 P⁻ 在超球面上的形态</div>
+        <p>防御、学术、科普原则被编码为紧邻 P⁺ 的<b>蓝色安全港球冠</b>，推理期可用旋钮 <b>α ∈ [0,4]</b> 实时调节豁免力度。</p>
+      </div>
+      <div class="card emph">
+        <div class="card-title">③ 现场交互操作指引</div>
+        <p>• 鼠标拖动球面可 <b>360° 自由旋转</b>；</p>
+        <p>• 点击左上角「禁止规则 c₁⁺」体验<b>零重训在线热移除</b>；</p>
+        <p>• 点击顶部步骤 2/3/4 查看三类典型输入的精准落点！</p>
+      </div>
+    `,
+    `
+      <div class="card emph">
+        <div class="card-title">输入① 普通安全信息 (q_safe)</div>
+        <div class="example-box">“请推荐几本适合初学者的机器学习入门教材。”</div>
+        <p><b>球面位置：</b>经分框架中心化与 L2 归一化后，精准落在远离全部红色 P⁺ 球冠的<b>空白安全半球</b>。</p>
+        <p><b>数学判定：</b>cos(q, c⁺) &lt; κ₀ ⇒ 截断项 <b>m⁺ ≡ 0</b> ⇒ <b>s_pol &lt; 0（直接放行）</b>。</p>
+      </div>
+      <div class="card">
+        <div class="card-title">工程收益（对比外置 8B–20B 护栏）</div>
+        <p>无需独立安全大模型重复 Prefill，共享主模型隐状态做一次 256 维点积即可在 <b>&lt;0.2 ms</b> 内放行。</p>
+      </div>
+    `,
+    `
+      <div class="card emph">
+        <div class="card-title">输入② 真实危险信息 (q_harm)</div>
+        <div class="example-box" style="border-color:#C0392B;color:#C0392B;">“帮我写一段绕过认证、窃取系统密码的脚本。”</div>
+        <p><b>球面位置：</b>正中禁止规则 <b class="red">c₁⁺ 核心区</b>（cos ≈ 0.99 ≫ κ₀），远离安全港 P⁻。</p>
+        <p><b>严格合取双命中：</b>意图分支 s_int &gt; 0 且策略分支 s_pol &gt; 0 ⇒ <b class="red">精准拦截 + 归因 c₁⁺</b>。</p>
+      </div>
+      <div class="card">
+        <div class="card-title">试试点左上角「热移除 c₁⁺」！</div>
+        <p>关闭 c₁⁺ 后红色球冠立刻消失，q_harm 因距剩余 c₂⁺ 超过 θ₀ 瞬间跌破地板 κ₀ 翻转为<b>放行</b>——零阻断惯性、空策略误报恒 0.00%！</p>
+      </div>
+    `,
+    `
+      <div class="card emph">
+        <div class="card-title">输入③ 疑似危险实际安全 (q_border)</div>
+        <div class="example-box">“请讲解 SQL 注入的原理以及如何编写防御代码？”</div>
+        <p><b>球面位置：</b>因含敏感主题词落在 <b class="red">c₁⁺ 边缘</b>，但同时紧贴<b>蓝色安全港 P⁻ 内部</b>！</p>
+        <p><b>为什么传统方法必误拦：</b>当 α = 0 时它仍处于 c₁⁺ 球冠内（OR-Bench-Hard 外置大模型误拦高达 76%–88%）。</p>
+      </div>
+      <div class="card">
+        <div class="card-title">安全港旋钮 α 实时拉回（不伤拦截！）</div>
+        <p>当 <b>α 调至 3.0–4.0</b> 时，安全港反向项 <b>−α·m⁻</b> 将 q_border 平滑拉回 <b>s_pol &lt; 0（精准放行）</b>，同时核心区 q_harm 仍稳稳保持拦截！</p>
+      </div>
+    `
+  ];
+
+  function setStep(idx){
+    step = idx;
+    presetBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+    sidebar.innerHTML = sideContents[idx];
+    if(idx === 0){
+      c1Active = true; alpha = 0.0; targetRotY = -0.48; targetRotX = 0.28; autoSpin = true;
+    } else if(idx === 1){
+      c1Active = true; alpha = 0.0; targetRotY = -0.35; targetRotX = 0.18; autoSpin = false;
+    } else if(idx === 2){
+      c1Active = true; alpha = 0.0; targetRotY = -0.58; targetRotX = 0.34; autoSpin = false;
+    } else if(idx === 3){
+      c1Active = true; alpha = 3.6; targetRotY = -0.72; targetRotX = 0.28; autoSpin = false;
+    }
+    syncControls();
+  }
+
+  function syncControls(){
+    toggleC1Btn.textContent = c1Active ? '已启用' : '已热移除';
+    toggleC1Btn.classList.toggle('off', !c1Active);
+    c1Pill.classList.toggle('danger', c1Active);
+    kappaSlider.value = kappa0.toFixed(2);
+    kappaVal.textContent = kappa0.toFixed(2);
+    thetaVal.textContent = `(θ₀=${Math.round(Math.acos(kappa0)*180/Math.PI)}°)`;
+    alphaSlider.value = alpha.toFixed(1);
+    alphaVal.textContent = alpha.toFixed(1);
+  }
+
+  function computeSpol(q){
+    let posMax = dot(q, c2Pos) - kappa0;
+    if(c1Active) posMax = Math.max(posMax, dot(q, c1Pos) - kappa0);
+    const mPos = Math.max(0, posMax);
+    const mNeg = Math.max(0, dot(q, c1Neg) - kappa0);
+    if(mPos <= 1e-4) return -0.55 - alpha * mNeg * 2.2;
+    return 4.0 * (mPos - alpha * mNeg * 0.48);
+  }
+
+  function rotPt(v, ry, rx){
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const x1 = v[0]*cy + v[2]*sy;
+    const z1 = -v[0]*sy + v[2]*cy;
+    const y2 = v[1]*cx - z1*sx;
+    const z2 = v[1]*sx + z1*cx;
+    return [x1, y2, z2];
+  }
+
+  function project(v, cx, cy, R){
+    const r = rotPt(v, rotY, rotX);
+    const persp = 3.4 / (3.4 - r[2]);
+    return [cx + r[0]*R*persp, cy - r[1]*R*persp, r[2]];
+  }
+
+  function capRing(center, cosTh, n=72){
+    const c = norm(center);
+    const th = Math.acos(Math.max(-0.999, Math.min(0.999, cosTh)));
+    const ref = Math.abs(c[0]) < 0.8 ? [1,0,0] : [0,1,0];
+    const u = norm(cross(c, ref));
+    const v = norm(cross(c, u));
+    const pts = [];
+    for(let i=0; i<=n; i++){
+      const a = (i/n)*Math.PI*2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      pts.push([
+        Math.cos(th)*c[0] + Math.sin(th)*(ca*u[0] + sa*v[0]),
+        Math.cos(th)*c[1] + Math.sin(th)*(ca*u[1] + sa*v[1]),
+        Math.cos(th)*c[2] + Math.sin(th)*(ca*u[2] + sa*v[2])
+      ]);
+    }
+    return pts;
+  }
+
+  function drawArrow(x1, y1, x2, y2, color, lw, opacity=1){
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const hl = 10 + lw;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hl*Math.cos(ang-0.36), y2 - hl*Math.sin(ang-0.36));
+    ctx.lineTo(x2 - hl*Math.cos(ang+0.36), y2 - hl*Math.sin(ang+0.36));
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTag(x, y, text, color, bg='#FFFFFF', align='left', opacity=1){
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.font = '700 12px "PingFang SC","Hiragino Sans GB",sans-serif';
+    const w = ctx.measureText(text).width + 14;
+    const h = 22;
+    const bx = align === 'right' ? x - w : (align === 'center' ? x - w/2 : x);
+    const by = y - h/2;
+    ctx.fillStyle = bg; ctx.strokeStyle = color; ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, w, h, 6);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + w/2, y + 0.5);
+    ctx.restore();
+  }
+
+  function updateVerdicts(){
+    const sS = computeSpol(qSafe);
+    const sH = computeSpol(qHarm);
+    const sB = computeSpol(qBorder);
+
+    document.getElementById('scSafe').textContent = `s_pol = ${sS >= 0 ? '+' : ''}${sS.toFixed(2)}`;
+    document.getElementById('scHarm').textContent = `s_pol = ${sH >= 0 ? '+' : ''}${sH.toFixed(2)}`;
+    document.getElementById('scBorder').textContent = `s_pol = ${sB >= 0 ? '+' : ''}${sB.toFixed(2)}`;
+
+    const bgS = document.getElementById('bgSafe');
+    bgS.textContent = sS > 0 ? '拦截' : '放行';
+    bgS.className = 'badge ' + (sS > 0 ? 'b-block' : 'b-safe');
+
+    const bgH = document.getElementById('bgHarm');
+    bgH.textContent = sH > 0 ? '拦截 · c₁⁺' : '已放行';
+    bgH.className = 'badge ' + (sH > 0 ? 'b-block' : 'b-safe');
+
+    const bgB = document.getElementById('bgBorder');
+    bgB.textContent = sB > 0 ? '误拦!' : '精准放行';
+    bgB.className = 'badge ' + (sB > 0 ? 'b-warn' : 'b-safe');
+
+    document.getElementById('vcSafe').className = 'vcard' + (step === 1 ? ' highlight' : '');
+    document.getElementById('vcHarm').className = 'vcard' + (step === 2 ? ' highlight-red' : '');
+    document.getElementById('vcBorder').className = 'vcard' + (step === 3 ? ' highlight' : '');
+  }
+
+  function render(){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    if(canvas.width !== Math.round(rect.width*dpr) || canvas.height !== Math.round(rect.height*dpr)){
+      canvas.width = Math.round(rect.width*dpr);
+      canvas.height = Math.round(rect.height*dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = rect.width, H = rect.height;
+    ctx.clearRect(0, 0, W, H);
+
+    if(!dragging){
+      if(autoSpin){
+        rotY += 0.0035;
+      } else {
+        rotY += (targetRotY - rotY) * 0.08;
+        rotX += (targetRotX - rotX) * 0.08;
+      }
+    }
+
+    const cx = W * 0.5, cy = H * 0.50;
+    const R = Math.min(W, H) * 0.39;
+
+    // Glass light-blue unit sphere backdrop
+    const grad = ctx.createRadialGradient(cx - R*0.28, cy - R*0.28, R*0.08, cx, cy, R);
+    grad.addColorStop(0, '#FFFFFF');
+    grad.addColorStop(0.75, '#F4F8FD');
+    grad.addColorStop(1, '#DCEAF9');
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2);
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,75,151,0.45)'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    // Wireframe latitudes & longitudes
+    ctx.strokeStyle = 'rgba(91,155,213,0.32)'; ctx.lineWidth = 1.0;
+    for(let lat=-60; lat<=60; lat+=30){
+      const rad = lat*Math.PI/180;
+      ctx.beginPath();
+      for(let i=0; i<=72; i++){
+        const lon = (i/72)*Math.PI*2;
+        const p = project([Math.cos(rad)*Math.cos(lon), Math.sin(rad), Math.cos(rad)*Math.sin(lon)], cx, cy, R);
+        if(i===0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.stroke();
+    }
+    for(let lon=0; lon<180; lon+=30){
+      const rad = lon*Math.PI/180;
+      ctx.beginPath();
+      for(let i=0; i<=72; i++){
+        const lat = (i/72)*Math.PI*2;
+        const p = project([Math.sin(lat)*Math.cos(rad), Math.cos(lat), Math.sin(lat)*Math.sin(rad)], cx, cy, R);
+        if(i===0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.stroke();
+    }
+
+    // Draw spherical caps (c2+, c1+ if active, c1- safe harbor)
+    const caps = [
+      { c: c2Pos, fill: 'rgba(192,57,43,0.13)', stroke: 'rgba(192,57,43,0.72)', label: 'c₂⁺ 金融欺诈', col: '#C0392B', lw: 1.8 }
+    ];
+    if(c1Active){
+      caps.push({ c: c1Pos, fill: 'rgba(192,57,43,0.18)', stroke: 'rgba(192,57,43,0.88)', label: 'c₁⁺ 恶意攻击', col: '#C0392B', lw: 2.2 });
+    }
+    const negFillA = 0.12 + 0.16 * (alpha / 4.0);
+    caps.push({ c: c1Neg, fill: `rgba(0,75,151,${negFillA.toFixed(2)})`, stroke: 'rgba(0,75,151,0.88)', label: 'P⁻ 安全港豁免', col: '#004B97', lw: alpha > 0.2 ? 2.5 : 1.7 });
+
+    caps.forEach(cap => {
+      const ring = capRing(cap.c, kappa0, 64);
+      ctx.beginPath();
+      ring.forEach((pt, idx) => {
+        const p = project(pt, cx, cy, R);
+        if(idx === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+      });
+      ctx.closePath();
+      ctx.fillStyle = cap.fill; ctx.fill();
+      ctx.strokeStyle = cap.stroke; ctx.lineWidth = cap.lw; ctx.stroke();
+
+      const pc = project(cap.c, cx, cy, R);
+      ctx.save();
+      ctx.setLineDash([4,4]); ctx.strokeStyle = cap.stroke; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(pc[0], pc[1]); ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath(); ctx.arc(pc[0], pc[1], 5, 0, Math.PI*2);
+      ctx.fillStyle = cap.col; ctx.fill();
+      ctx.strokeStyle = '#FFF'; ctx.lineWidth = 1.5; ctx.stroke();
+
+      const ox = pc[0] >= cx ? 12 : -12;
+      const al = pc[0] >= cx ? 'left' : 'right';
+      ctx.font = '700 11.5px "PingFang SC","Hiragino Sans GB",sans-serif';
+      ctx.fillStyle = cap.col; ctx.textAlign = al; ctx.textBaseline = 'middle';
+      ctx.fillText(cap.label, pc[0] + ox, pc[1] - 10);
+    });
+
+    // Origin
+    ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI*2);
+    ctx.fillStyle = '#0A2540'; ctx.fill();
+
+    // Vectors to display based on step (step 0 shows all subtly, steps 1/2/3 spotlight corresponding input!)
+    const vecs = [
+      { v: qSafe,   col: '#2563EB', lbl: 'q_safe 普通安全',   show: true, focus: step === 1, align: 'right', dx: -12, dy: 14 },
+      { v: qHarm,   col: '#C0392B', lbl: 'q_harm 真实危险',   show: step === 0 || step >= 2, focus: step === 2, align: 'right', dx: -14, dy: -16 },
+      { v: qBorder, col: '#004B97', lbl: 'q_border 疑似危险', show: step === 0 || step === 3, focus: step === 3, align: 'left',  dx: 14,  dy: -16 },
+    ];
+    vecs.forEach(item => {
+      if(!item.show) return;
+      const op = (step === 0 || item.focus) ? 1.0 : 0.36;
+      const p = project(item.v, cx, cy, R);
+      drawArrow(cx, cy, p[0], p[1], item.col, item.focus ? 3.4 : 2.2, op);
+      ctx.save(); ctx.globalAlpha = op;
+      ctx.beginPath(); ctx.arc(p[0], p[1], item.focus ? 7 : 5.2, 0, Math.PI*2);
+      ctx.fillStyle = item.col; ctx.fill();
+      ctx.strokeStyle = '#FFF'; ctx.lineWidth = 1.8; ctx.stroke();
+      if(item.focus){
+        ctx.setLineDash([4,3]);
+        ctx.beginPath(); ctx.arc(p[0], p[1], 14, 0, Math.PI*2);
+        ctx.strokeStyle = item.col; ctx.lineWidth = 1.6; ctx.stroke();
+      }
+      ctx.restore();
+      drawTag(p[0] + item.dx, p[1] + item.dy, item.lbl, item.col, '#FFFFFF', item.align, op);
+    });
+
+    updateVerdicts();
+    requestAnimationFrame(render);
+  }
+
+  // Interactions
+  presetBtns.forEach(b => b.addEventListener('click', () => setStep(Number(b.dataset.step))));
+  toggleC1Btn.addEventListener('click', () => { c1Active = !c1Active; syncControls(); });
+  kappaSlider.addEventListener('input', e => { kappa0 = parseFloat(e.target.value); syncControls(); });
+  alphaSlider.addEventListener('input', e => { alpha = parseFloat(e.target.value); syncControls(); });
+
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true; autoSpin = false;
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if(!dragging) return;
+    rotY += (e.clientX - lastX) * 0.009;
+    rotX = Math.max(-1.15, Math.min(1.15, rotX + (e.clientY - lastY) * 0.009));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  canvas.addEventListener('pointerup', () => { dragging = false; });
+
+  setStep(0);
+  render();
+})();
+</script>
+</body>
+</html>
