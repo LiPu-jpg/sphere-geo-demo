@@ -1,0 +1,12 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
+  <ribbon startFromScratch="false">
+    <tabs>
+      <tab id="tabSphere3D" label="3D超球面演示">
+        <group id="grpSphere3D" label="实时交互控制">
+          <button id="btnOpenDialog" label="弹窗打开3D超球面" onAction="OnOpen3DDialog" size="large"/>
+          <button id="btnOpenPane" label="侧边栏嵌入3D球面" onAction="OnOpen3DTaskPane" size="large"/>
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>
